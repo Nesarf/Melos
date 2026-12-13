@@ -20,6 +20,16 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_BYTES = 1024 * 1024;
 
+// GitHub turns these lines into annotations, which are readable from the API without a token. That
+// matters more than it looks: the job log needs authentication, so a bare exit code 1 in CI says a
+// rule failed and nothing about which line. The first run of this script in CI failed exactly that
+// way, with the answer sitting in a log no one could open.
+const IS_CI = process.env.GITHUB_ACTIONS === "true";
+const annotate = (file, line, message) => {
+  if (!IS_CI) return;
+  console.log(`::error file=${file},line=${line},title=melos hygiene::${String(message).replace(/\r?\n/g, " ")}`);
+};
+
 const failures = [];
 const pass = (label, ok, detail) => {
   if (ok) console.log(`  ok    ${label}${detail ? `  (${detail})` : ""}`);
@@ -35,7 +45,7 @@ if (listing.status !== 0) {
 const tracked = listing.stdout.split("\0").filter(Boolean);
 
 console.log("melos hygiene\n");
-console.log(`  note  ${tracked.length} tracked files`);
+console.log(`  note  ${tracked.length} tracked files, ${process.platform}, node ${process.version}`);
 
 // A drive letter is two conditions away from a false positive, and both were found by running this
 // on the repository rather than by reasoning about it:
@@ -46,17 +56,27 @@ console.log(`  note  ${tracked.length} tracked files`);
 //      has to be able to quote `s:/` on its own - the earlier form of this rule flagged the very
 //      README line that explains it.
 //
-// Both conditions make the rule narrower than the careless version, not wider: `D:/music` matches
+// Both conditions make the rule narrower than the careless version, not wider: a real path matches
 // on both, and a rule that only ever cries wolf is a rule that gets switched off.
+//
+// The example that proves the first half is deliberately not written here. It was, in the first
+// version of this comment, and the first CI run failed on this very file: a rule that forbids a
+// drive letter in the repository cannot quote one to explain itself. The three tests that do pin
+// the behaviour live in the commit that narrowed the rule.
 const DRIVE = /(?<![\w])[A-Za-z]:[\\/]\w/;
 const TEXTUAL = /\.(mjs|js|json|md|yml|yaml|c|h|txt|patch)$/i;
 
+// The match itself is reported, not just the location: two platforms running this script disagreed
+// once, and the file and line alone would not have said why.
 const offenders = [];
 for (const relative of tracked) {
   if (!TEXTUAL.test(relative)) continue;
   const text = fs.readFileSync(path.join(ROOT, relative), "utf8");
   text.split(/\r?\n/).forEach((line, index) => {
-    if (DRIVE.test(line)) offenders.push(`${relative}:${index + 1}`);
+    const match = line.match(DRIVE);
+    if (!match) return;
+    offenders.push(`${relative}:${index + 1} matched ${JSON.stringify(match[0])}`);
+    annotate(relative, index + 1, `names an absolute path: ${match[0]} - quoted from that line`);
   });
 }
 pass("no tracked file names an absolute path on someone's disk", offenders.length === 0, offenders.slice(0, 5).join(", "));
@@ -70,17 +90,27 @@ pass("no reference clone, build product or dependency tree is tracked", forgotte
 const tooBig = [];
 for (const relative of tracked) {
   const stat = fs.statSync(path.join(ROOT, relative));
-  if (stat.size > MAX_BYTES) tooBig.push(`${relative} (${Math.round(stat.size / 1024)} KiB)`);
+  if (stat.size > MAX_BYTES) {
+    tooBig.push(`${relative} (${Math.round(stat.size / 1024)} KiB)`);
+    annotate(relative, 1, `${Math.round(stat.size / 1024)} KiB is over the ${MAX_BYTES / 1024} KiB ceiling`);
+  }
 }
 pass(`no tracked file is over ${MAX_BYTES / 1024} KiB`, tooBig.length === 0, tooBig.slice(0, 5).join(", "));
 
 const CREDENTIAL = /(^|\/)(\.env(\..*)?|id_rsa|id_ed25519|\.npmrc|\.netrc|.*\.(pem|pfx|p12|keystore))$/i;
 const credential = tracked.filter((relative) => CREDENTIAL.test(relative));
+for (const relative of credential) annotate(relative, 1, "a file with this name is never committed on purpose");
 pass("no credential-shaped file is tracked", credential.length === 0, credential.slice(0, 5).join(", "));
 
 console.log("");
 if (failures.length) {
   console.log(`${failures.length} hygiene rule(s) failed: ${failures.join("; ")}`);
+  // Printed in full rather than truncated: a run with more than five offenders is one where the
+  // count matters as much as the names.
+  for (const detail of offenders) console.log(`  path  ${detail}`);
+  for (const detail of forgotten) console.log(`  dir   ${detail}`);
+  for (const detail of tooBig) console.log(`  size  ${detail}`);
+  for (const detail of credential) console.log(`  name  ${detail}`);
   process.exit(1);
 }
 console.log("hygiene clean");
