@@ -29,8 +29,17 @@ export function ensureHost() {
   );
   fs.writeFileSync(
     path.join(target, "index.js"),
-    "// Stand-in for the host package. It accepts everything and validates nothing.\n" +
-      "export const defineTool = (definition) => definition;\n",
+    [
+      "// Stand-in for the host package. It compiles the property map the same way the host does -",
+      "// `{ type, properties }` is what defineTool hands back - and validates nothing beyond that.",
+      "// The two lines that matter are the two the checks read; a schema the host would reject is",
+      "// accepted here, which is why a run with the host installed is the one that proves the contract.",
+      "export const defineTool = (definition) => ({",
+      "  ...definition,",
+      "  parameters: { type: \"object\", properties: definition.parameters ?? {} },",
+      "});",
+      "",
+    ].join("\n"),
   );
   return { stub: true };
 }
