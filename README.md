@@ -82,7 +82,9 @@ MOD 与 XM 的测试是往返式的：按格式规范构造一个内容已知的
 
 **每次 push 与 PR 都跑一遍。** `.github/workflows/verify.yml` 在 Ubuntu runner 上编译 C 内核、跑卫生检查、跑五套格式往返测试、跑自检。自检在没有样本时会让分析半段自报跳过，接口半段照常跑 —— 跳过不是通过，输出里写明了跳的是哪一半、为什么。workflow 只申请 `contents: read`：它不写仓库，所以一个被投毒的依赖也没有可写的东西。
 
-**main 不能被破坏性重写。** 这一层不在仓库里，它在你 GitHub 仓库的设置里：Settings → Branches → Add branch protection rule（或新的 Rulesets），目标 `main`，勾上 Require a pull request before merging、Require status checks to pass 并选 `verify`、Do not allow force pushes、Do not allow deletions。这几项是仓库管理员权限，agent 改不了，得你自己点。开好之后，上面那条 workflow 才真正成为一道门：检查不过是合不进去的。
+**main 不能被破坏性重写。** 这一层是 GitHub 的经典分支保护（Settings → Branches），已经在 `main` 上配好，读回来的值是：required status check 为 `verify`（strict，所以 PR 分支要先与 main 同步才能合）、force push 关闭、删除关闭。
+
+`enforce_admins` 是 false：这个仓库只有一个维护者，锁死管理员会让应急变麻烦，而「禁强推」与「禁删除」这两条对所有人硬性生效 —— 防止历史被改写靠的正是它们。要把管理员也纳入检查，把这一项打开就行（编辑同一条规则，或 `gh api -X POST repos/<owner>/<repo>/branches/main/protection/enforce_admins`）。
 
 ## 许可与参考
 
