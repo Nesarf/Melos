@@ -1,0 +1,11 @@
+# The sources are written with LF. Git on Windows defaults to core.autocrlf=true, which would turn
+# every file into CRLF on checkout and make each commit look like it rewrote every line. Saying it
+# here means the repository's bytes do not depend on who cloned it.
+* text=auto eol=lf
+
+# Things that must never be normalised.
+*.exe binary
+*.dll binary
+*.wav binary
+*.aiff binary
+*.png binary

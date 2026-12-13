@@ -1,0 +1,53 @@
+{
+  "name": "melos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Music-theory analysis for DeepSeek Harness: what key and mode a piece is in, which chords it plays, its tempo, and where its sections begin - a C kernel measuring samples and a JS layer deciding what they mean.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "music",
+    "analysis",
+    "chroma",
+    "key-detection",
+    "chord-detection",
+    "tempo",
+    "music-theory"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "native",
+    "scripts",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "probe": "node test/probe.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "*"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nesarf/Melos.git"
+  },
+  "homepage": "https://github.com/Nesarf/Melos#readme",
+  "bugs": {
+    "url": "https://github.com/Nesarf/Melos/issues"
+  },
+  "author": "Nesarf",
+  "license": "MIT"
+}

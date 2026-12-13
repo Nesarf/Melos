@@ -1,0 +1,5 @@
+# melos - DSH bundle patch.
+- insert:
+    - id: melos
+      name: melos
+      config: {}
