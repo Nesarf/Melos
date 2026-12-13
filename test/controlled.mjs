@@ -207,9 +207,24 @@ console.log("melos controlled input");
   // and the meter rule reads whatever multiple wins from a beat lag that is already slightly wrong.
   // Reported here as expected failures so the state is recorded rather than tuned away.
   xfail("three-four at 90 BPM reports three beats to the bar", r.meter?.beatsPerBar === 3, `${r.meter?.beatsPerBar}`,
-    "the lag grid, not the meter rule");
+    "the meter's accent search picks four, which does not divide three - the beat period it is given is now right");
   xfail("the bar is three beats long", Math.abs((r.meter?.barSeconds ?? 0) - 2) < 0.1, `${r.meter?.barSeconds}`,
-    "follows the same wrong beat lag");
+    "follows the bar length rather than the beat period");
+}
+
+// The case the beat tracker exists for, and the one this suite used to leave unasserted on purpose
+// (see the header): an onset on every beat whose accent repeats every two. Autocorrelation alone
+// reads the two-beat period and reports half the tempo - measured at 60.0 BPM before the tracker and
+// 120.1 after. Without this assertion nothing here separates the tracker from the estimator it
+// replaced, which would let the whole module rot silently.
+{
+  const file = write("bars-4-4-120", barsWithDrums({
+    bpm: 120, beatsPerBar: 4, tonic: C3,
+    chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], bars: 16,
+  }));
+  const r = await analyseFile(file, { op: "report" });
+  pass("four-four at 120 BPM reports 120 rather than its half", Math.abs((r.tempo?.bpm ?? 0) - 120) < 3, `${r.tempo?.bpm}`);
+  pass("that reading came from the tracked path", r.tempo?.method === "beat" || r.tempo?.method === "strongest", `${r.tempo?.method}`);
 }
 
 {
@@ -218,11 +233,11 @@ console.log("melos controlled input");
     chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bars: 12,
   }));
   const r = await analyseFile(file, { op: "report" });
-  // Five is not divisible by four, so the "smallest divisor" rule cannot collapse it - this is the
-  // one bar length that tests the rule rather than the lag grid. It still reports two, because the
-  // beat it is building on was measured wrong first.
+  // Five is not divisible by four, so the "smallest divisor" rule cannot collapse it. It reports two
+  // because two beats score highest among the multiples, which is the same accent-search defect the
+  // three-four bar above shows from the other side.
   xfail("five-four reports five beats to the bar", r.meter?.beatsPerBar === 5, `${r.meter?.beatsPerBar}`,
-    "the beat lag feeding the meter is already wrong");
+    "the accent search prefers the two-beat multiple, not the beat period");
 }
 
 {
