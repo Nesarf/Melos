@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PERIOD_TABLE } from "../lib/trackers/mod.mjs";
+import { ensureHost } from "./host-stub.mjs";
 
 const SCALE = [0, 2, 4, 5, 7, 9, 10];
 
@@ -36,6 +37,9 @@ const check = (label, ok, detail) => {
 };
 
 console.log("mod through the tool");
+
+const host = ensureHost();
+if (host.stub) console.log("  note  no DSH host here, a stub stands in for @deepseek-ai/dsh-tools");
 
 const registered = [];
 const ctx = { tools: { register: (t) => registered.push(t) }, logger: { info() {}, warn() {}, error() {} } };

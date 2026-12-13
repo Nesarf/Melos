@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ensureHost } from "../test/host-stub.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SAMPLE = process.argv[2] ?? process.env.MELOS_SAMPLE ?? null;
@@ -29,6 +30,8 @@ const ctx = {
 
 // A bare Windows path is not a URL: the ESM loader rejects it with ERR_UNSUPPORTED_ESM_URL_SCHEME.
 // pathToFileURL is the conversion, and it is required rather than optional on this platform.
+const host = ensureHost();
+if (host.stub) console.log("  note  no DSH host here, a stub stands in for @deepseek-ai/dsh-tools");
 const mod = await import(pathToFileURL(path.join(ROOT, "lib", "index.js")).href);
 const failures = [];
 const pass = (label, ok, detail) => {
