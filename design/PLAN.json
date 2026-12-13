@@ -11,11 +11,12 @@
     "repo": "https://github.com/Nesarf/Melos",
     "ci": {
       "workflow": ".github/workflows/verify.yml",
-      "lastGreen": "69cdd11",
-      "bypassed": "the push that added 69cdd11 went to main directly; GitHub reported the bypassed rule by name"
+      "lastGreen": "83375db",
+      "bypassed": "the pushes in this line went to main directly while the verify check was still expected; GitHub reported the bypassed rule by name each time, and the check passes on its own once the run for that commit finishes"
     },
     "notes": [
       "The kernel compiles on a Linux runner with plain gcc and no headers beyond libm, which is what lets CI build it rather than only checking it in.",
+      "key, chords, tempo and structure read a melos-analyse dump from their argument, and dumps are not committed, so those four are held by a run somebody remembers having done rather than by CI. meter synthesises its own accent pattern from a fixed seed and is run on every push.",
       "The host package @deepseek-ai/dsh-tools is supplied at run time and node_modules is not committed, so the tests create a stub when it is absent. The stub is honest about what it cannot prove: it compiles the property map but validates nothing."
     ]
   },

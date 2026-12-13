@@ -44,6 +44,13 @@ jobs:
           node test/xm.mjs
           node test/mod-tool.mjs
 
+      # The one theory suite that can judge itself without a sample: it synthesises its own accent
+      # pattern from a fixed seed, so the meter rule is held by CI on every push rather than by a run
+      # somebody remembers having done. The four suites that read a melos-analyse dump cannot be run
+      # here, because the dump is not committed.
+      - name: Meter from a synthetic accent
+        run: node test/meter.mjs
+
       # The sample is not in the repository, so without MELOS_SAMPLE the analysis half reports
       # itself skipped and the interface half still runs. A skipped half is not a pass: the output
       # says which half it skipped and why.
