@@ -9,12 +9,17 @@
 // The sample is the Canc rendering, whose key, progression, tempo and duration are all known:
 // C Mixolydian, I-bVII-IV, 162.5 BPM, 154.011 s. A check that passes while the tool disagrees with
 // those facts has verified nothing, so the assertions below are about the facts.
+//
+// The rendering itself does not travel with this repository - it is somebody's audio file, and a
+// path to it would be a path to that person's disk. It arrives as the first argument or through
+// MELOS_SAMPLE, and with neither the analysis half is skipped by name instead of being pointed at
+// a directory that only exists on one machine.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SAMPLE = process.env.MELOS_SAMPLE ?? "D:/kohane-index-desuno/dist/canc/canc.wav";
+const SAMPLE = process.argv[2] ?? process.env.MELOS_SAMPLE ?? null;
 
 const registered = [];
 const ctx = {
@@ -67,9 +72,9 @@ pass("a missing file is refused", refused !== null && /no such file/i.test(refus
 const exe = path.join(ROOT, "bin", process.platform === "win32" ? "melos-analyse.exe" : "melos-analyse");
 pass("the analyser is built", fs.existsSync(exe), path.relative(ROOT, exe));
 
-if (!fs.existsSync(SAMPLE)) {
-  console.log(`\nsample not found, skipping the analysis: ${SAMPLE}`);
-  console.log("set MELOS_SAMPLE to a WAV to run the full check");
+if (!SAMPLE || !fs.existsSync(SAMPLE)) {
+  console.log(`\nskipping the analysis half: ${SAMPLE ? `no such file: ${SAMPLE}` : "no sample given"}`);
+  console.log("pass a path as the first argument, or set MELOS_SAMPLE, to check the four facts");
 } else {
   console.log(`\nanalysing ${SAMPLE}`);
   const started = Date.now();

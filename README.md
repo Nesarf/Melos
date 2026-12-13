@@ -24,8 +24,8 @@
 `op` 取值：`report`（默认，全份报告）、`key`、`chords`、`tempo`、`structure`、`chroma`。
 
 ```
-audio_analyze { path: "D:/music/theme.wav" }
-audio_analyze { path: "D:/music/song.xm", op: "tempo" }
+audio_analyze { path: "theme.wav" }
+audio_analyze { path: "song.xm", op: "tempo" }
 ```
 
 ## 它是怎么判断的
@@ -66,7 +66,7 @@ node test/mod-tool.mjs     # 10 项，MOD 走工具接口
 
 `scripts/check.mjs` 里钉着四个已经核对过的事实，来自一个 154 秒的测试样本：C Mixolydian、和弦为 A♯maj7 / Cmaj7 / Fmaj7、速度 162.325 BPM（目标 162.5）、时长 154.011 秒。导音（6.59%）弱于降七级（6.97%）—— 方向对了，Mixolydian 才成立。
 
-这个脚本需要一个答案已知的渲染文件，默认读 `D:/kohane-index-desuno/dist/canc/canc.wav`；在别处跑时用 `MELOS_SAMPLE=<路径>` 指过去。没有这个文件就不要跑它 —— 它断言的是那四个事实，换一个文件就该由另一组断言来判，而不是把阈值放宽到谁都能过。
+这个脚本需要一个答案已知的渲染文件，而样本不进仓库 —— 仓库带走的是断言，不是那段音频。路径从命令行第一个参数或 `MELOS_SAMPLE` 取；两处都没有时，音频那半段会按名字跳过去并说清原因，不会退回去读某个人的盘。没有这个文件时那四条事实无从判起，也就不判 —— 换一个文件本该由另一组断言来判，而不是把阈值放宽到谁都能过。
 
 另外两条断言把「81 小节」这句话落到了数字上：5/4 拍、162.5 BPM 的 81 小节是 149.538 秒的音乐，而渲染文件是 154.011 秒，多出的 4.473 秒是混响尾巴。小节数没法从音频里量出来，那需要拍号，所以判的是这两个数字之间的关系：两个都写出来，差异摆在明处。
 
