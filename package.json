@@ -21,6 +21,7 @@
     "lib",
     "native",
     "scripts",
+    "cli",
     "cordis.patch.yml",
     "README.md"
   ],
@@ -33,7 +34,8 @@
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
     "hygiene": "node scripts/hygiene.mjs",
-    "probe": "node test/probe.mjs"
+    "probe": "node test/probe.mjs",
+    "analyze": "node cli/melos.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*"

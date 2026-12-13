@@ -51,6 +51,11 @@ jobs:
       - name: Meter from a synthetic accent
         run: node test/meter.mjs
 
+      # The batch command, judged on its own terms: what it walks, what it counts, and that an empty
+      # corpus is a refusal rather than a successful run over nothing. It writes its own WAVs.
+      - name: Batch command
+        run: node test/cli.mjs
+
       # The sample is not in the repository, so without MELOS_SAMPLE the analysis half reports
       # itself skipped and the interface half still runs. A skipped half is not a pass: the output
       # says which half it skipped and why.

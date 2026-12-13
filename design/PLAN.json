@@ -183,6 +183,15 @@
       "verifiedBy": ["test/mod-tool.mjs", "scripts/check.mjs"]
     },
     {
+      "id": "g-batch",
+      "title": "One dispatch behind both entries: a batch command that writes JSON, and the tool that reads the same report",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-tool"],
+      "touches": ["lib/report.mjs", "lib/tools/analyze.js", "cli/melos.mjs", "package.json"],
+      "verifiedBy": ["test/cli.mjs", "test/mod-tool.mjs", "scripts/check.mjs"]
+    },
+    {
       "id": "g-benchmark",
       "title": "The Canc benchmark: four facts that have to come out the same (C Mixolydian, I-bVII-IV, 162.5 BPM, 154.011 s)",
       "scope": "task",
