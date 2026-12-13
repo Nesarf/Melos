@@ -1,0 +1,203 @@
+{
+  "id": "melos",
+  "title": "Melos",
+  "version": 1,
+  "sections": ["structure", "units", "status", "plan", "environment", "conventions"],
+  "status": {
+    "phase": "released",
+    "release": "v0.1.0",
+    "measured": "2026-12-13",
+    "machine": "Windows 11, gcc 13.2.0 (Strawberry), Node 24.20.0, ffmpeg 8.1.1",
+    "repo": "https://github.com/Nesarf/Melos",
+    "ci": {
+      "workflow": ".github/workflows/verify.yml",
+      "lastGreen": "69cdd11",
+      "bypassed": "the push that added 69cdd11 went to main directly; GitHub reported the bypassed rule by name"
+    },
+    "notes": [
+      "The kernel compiles on a Linux runner with plain gcc and no headers beyond libm, which is what lets CI build it rather than only checking it in.",
+      "The host package @deepseek-ai/dsh-tools is supplied at run time and node_modules is not committed, so the tests create a stub when it is absent. The stub is honest about what it cannot prove: it compiles the property map but validates nothing."
+    ]
+  },
+  "structure": {
+    "convention": "lib/ is what the host loads; native/ is what has to be compiled before anything runs; scripts/ holds the checks that run as their own process; test/ has to run with plain node and no host.",
+    "entries": {
+      "native": "the C kernel: decode, STFT, chroma, spectral flux, RMS, spectral centroid, emitted as JSON",
+      "lib": "the plugin: input dispatch, the four readers, the theory, the chords, the tempo, the structure, the tool",
+      "lib/trackers": "the format readers, one per format, each with a sniff that runs on bytes rather than on a file name",
+      "lib/tools": "the single registered tool and its renderer",
+      "scripts": "build, check, hygiene",
+      "test": "the suites, and host-stub.mjs which is a helper rather than a suite",
+      "design": "this map",
+      ".github": "the CI job that runs all of the above on every push"
+    }
+  },
+  "environment": {
+    "host": {
+      "package": "@deepseek-ai/dsh-tools",
+      "loadedAs": "esm; lib/index.js exports name and inject, and apply() registers the tool",
+      "stub": "test/host-stub.mjs creates one only when the package is absent from this checkout"
+    },
+    "runtime": {
+      "node": ">=20",
+      "measured": "24.20.0"
+    },
+    "kernel": {
+      "compiler": "gcc, clang or cc, probed through which/where in that order",
+      "flags": "-O2 -std=c11 -Wall -Wextra -lm",
+      "libm": "the only library; no audio framework, no FFT dependency",
+      "output": "bin/melos-analyse beside the plugin, which is why the path is lib-relative rather than absolute"
+    },
+    "ffmpeg": {
+      "role": "transcoding any input the kernel cannot decode directly",
+      "found": "through PATH, never a hardcoded location",
+      "optional": "PCM WAV, AIFF, MIDI, MOD and XM all work without it"
+    },
+    "sample": {
+      "role": "the Canc benchmark, passed as an argument or through MELOS_SAMPLE, never committed",
+      "why": "154.011 s of audio is not a repository's business, and the analysis half of check.mjs has to say it skipped rather than pass quietly"
+    }
+  },
+  "conventions": {
+    "entries": [
+      {
+        "what": "A measurement never carries a decision.",
+        "why": "Everything under signal was measured from samples by the kernel; key, chords, tempo and structure are decided on top of it. When a result looks wrong, the split says which half to look at.",
+        "where": ["native/melos.c", "lib/tools/analyze.js"]
+      },
+      {
+        "what": "The chroma fold is linear magnitude, max-per-pitch-class, 65.41 to 1500 Hz.",
+        "why": "Four regressions, each found by measuring: log compression flattened it, a 1/f tilt pulled F level with the tonic, fmax 2093 put C2's fifteenth partial on B, and summing let bass partials accumulate. The in/out ratio went 1.11 to 1.47 to 2.33 across those three.",
+        "where": ["native/melos.c", "lib/theory.mjs"]
+      },
+      {
+        "what": "A key is found from chord roots, not from a whole-file chroma average.",
+        "why": "Averaging chroma over the whole piece reports C Lydian or E Aeolian for the same music; scoring the seven modes over held chord time reports C Mixolydian. Coverage of the tonic chord is what decides it.",
+        "where": ["lib/theory.mjs"]
+      },
+      {
+        "what": "A tracker note is a period, not a frequency.",
+        "why": "A MOD stores note numbers that name a playback rate through 7093789.2 / period. Calling that a frequency would put every note in the file on a slightly wrong pitch and make the report sound more precise than the data is.",
+        "where": ["lib/trackers/mod.mjs", "lib/trackers/names.mjs"]
+      },
+      {
+        "what": "A format is sniffed from bytes, never from an extension.",
+        "why": "The MOD signature sits a kilobyte into the file, and a renamed .xm is still an XM. Dispatch that trusts the name reports the wrong format with full confidence.",
+        "where": ["lib/sources.js", "lib/trackers/mod.mjs", "lib/trackers/xm.mjs", "lib/trackers/midi.mjs"]
+      },
+      {
+        "what": "A skipped half is not a pass.",
+        "why": "check.mjs has an interface half that runs without a sample and an analysis half that needs one; the second says out loud that it skipped and why, because a silent pass is the failure mode this whole suite exists to catch.",
+        "where": ["scripts/check.mjs"]
+      },
+      {
+        "what": "The hygiene rules are run, not documented.",
+        "why": "Four rules, each from a real mistake: a drive letter in a public repository, 11.3 MB of analysis dumps, three reference clones whose licences are not this repository's, any credential-shaped name. The drive-letter rule caught its own README once, which is the argument for running it in CI.",
+        "where": ["scripts/hygiene.mjs", ".github/workflows/verify.yml"]
+      }
+    ]
+  },
+  "languagePlan": {
+    "core": {
+      "language": "javascript",
+      "root": "lib",
+      "why": "2050 of the tree's source lines and the only entry point the host loads: package.json declares type=module and lib/index.js exports name and inject. The choice is fixed by the DSH plugin contract rather than made here."
+    },
+    "scaffold": {
+      "language": "javascript",
+      "root": "test",
+      "why": "1091 lines across thirteen suites that run as plain node modules with no host. The judge being the same language as the core is a real cost, but the alternative is a second runtime for assertions about bytes."
+    },
+    "specialised": [
+      {
+        "language": "c",
+        "root": "native",
+        "why": "435 lines in one file, and the only part of the tree that is not javascript. It exists for the transform: a per-frame STFT over a 154-second file is a loop the runtime cannot make fast enough, and writing it in js would have meant either a slow tool or an FFT dependency. It stays one file on purpose - everything above it is the plugin's job.",
+        "measured": "compiles with -O2 -std=c11 on both the Windows toolchain and the Linux runner, warnings-as-information rather than errors"
+      }
+    ]
+  },
+  "goals": [
+    {
+      "id": "g-kernel",
+      "title": "The C kernel: decode, transform, measure, emit JSON",
+      "scope": "task",
+      "status": "done",
+      "after": [],
+      "touches": ["native/melos.c", "lib/dsp.js", "scripts/build.mjs"],
+      "verifiedBy": ["test/aiff.mjs", "scripts/check.mjs"]
+    },
+    {
+      "id": "g-dispatch",
+      "title": "Input dispatch: sniff the bytes, transcode through ffmpeg only when needed",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-kernel"],
+      "touches": ["lib/sources.js", "lib/dsp.js"],
+      "verifiedBy": ["test/aiff.mjs"]
+    },
+    {
+      "id": "g-trackers",
+      "title": "The three note formats: MIDI with its tempo map, ProTracker MOD, FastTracker XM",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-dispatch"],
+      "touches": ["lib/trackers/midi.mjs", "lib/trackers/mod.mjs", "lib/trackers/xm.mjs", "lib/trackers/names.mjs"],
+      "verifiedBy": ["test/midi.mjs", "test/mod.mjs", "test/xm.mjs"]
+    },
+    {
+      "id": "g-theory",
+      "title": "Key from chord roots: seven church modes by twelve roots, scored over held chord time",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-kernel"],
+      "touches": ["lib/theory.mjs", "lib/chords.mjs"],
+      "verifiedBy": ["test/key.mjs", "test/chords.mjs"]
+    },
+    {
+      "id": "g-time-and-form",
+      "title": "Tempo by autocorrelation of spectral flux, and structure by self-similarity",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-kernel"],
+      "touches": ["lib/tempo.mjs", "lib/structure.mjs"],
+      "verifiedBy": ["test/tempo.mjs", "test/structure.mjs"]
+    },
+    {
+      "id": "g-meter",
+      "title": "Beats per bar from where the accent repeats, with the denominator labelled as inference",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-time-and-form"],
+      "touches": ["lib/meter.mjs", "lib/tools/analyze.js"],
+      "verifiedBy": ["test/meter.mjs"]
+    },
+    {
+      "id": "g-tool",
+      "title": "One registered tool: seven ops, one result shape, a renderer that reads it",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-trackers", "g-theory", "g-time-and-form", "g-meter"],
+      "touches": ["lib/tools/analyze.js", "lib/index.js", "package.json"],
+      "verifiedBy": ["test/mod-tool.mjs", "scripts/check.mjs"]
+    },
+    {
+      "id": "g-benchmark",
+      "title": "The Canc benchmark: four facts that have to come out the same (C Mixolydian, I-bVII-IV, 162.5 BPM, 154.011 s)",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-tool"],
+      "touches": ["scripts/check.mjs"],
+      "verifiedBy": ["scripts/check.mjs"]
+    },
+    {
+      "id": "g-guard",
+      "title": "The repository guards itself: four hygiene rules, CI on every push, branch protection",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-tool"],
+      "touches": ["scripts/hygiene.mjs", ".github/workflows/verify.yml", "README.md"],
+      "verifiedBy": ["scripts/hygiene.mjs"]
+    }
+  ]
+}
