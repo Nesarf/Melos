@@ -16,8 +16,11 @@
     },
     "notes": [
       "The kernel compiles on a Linux runner with plain gcc and no headers beyond libm, which is what lets CI build it rather than only checking it in.",
-      "key, chords, tempo and structure read a melos-analyse dump from their argument, and dumps are not committed, so those four are held by a run somebody remembers having done rather than by CI. meter synthesises its own accent pattern from a fixed seed and is run on every push.",
-      "The host package @deepseek-ai/dsh-tools is supplied at run time and node_modules is not committed, so the tests create a stub when it is absent. The stub is honest about what it cannot prove: it compiles the property map but validates nothing."
+      "key, chords, tempo and structure read a melos-analyse dump from their argument, and dumps are not committed, so those four are held by a run somebody remembers having done rather than by CI. meter synthesises its own accent pattern from a fixed seed and is run on every push, and controlled.mjs synthesises its whole input, so it is run on every push too.",
+      "The host package @deepseek-ai/dsh-tools is supplied at run time and node_modules is not committed, so the tests create a stub when it is absent. The stub is honest about what it cannot prove: it compiles the property map but validates nothing.",
+      "The chroma window is 16384 while the onset window is 1024, and the split is arithmetic rather than taste: a semitone near C3 is 7.78 Hz wide, 4096 points at 22050 Hz give 5.38 Hz per bin, so a pure tone's main lobe used to land on the neighbouring pitch classes (measured: C 0.525 / C# 0.251 / B 0.194 on a synthesised C3). The two jobs were also pulling opposite ways - the long window fixed the key and broke the tempo, which is why they no longer share one number.",
+      "Four assertions in controlled.mjs are recorded as expected failures rather than deleted: meter for a three-four and a five-four bar, the bar length that follows from it, and a Dorian progression whose tonic lands a major third up. Each carries its reason in the test. If one starts passing the suite fails and says to promote it, so a fix cannot arrive without being noticed.",
+      "Measured on 24 commercial tracks from the KID reference corpus, the window change moved the median tempo from 67.5 to 134.3 BPM and stopped the chord vocabulary collapsing onto one answer (Gm7 appeared in 23 of 24 tracks before; Dmaj7, Gmaj7 and Emaj7 are now spread across 17, 13 and 12). The mode is still dominated by Phrygian, which no one would claim for that repertoire, so the theory layer is improved rather than correct."
     ]
   },
   "structure": {
@@ -208,6 +211,15 @@
       "after": ["g-tool"],
       "touches": ["scripts/hygiene.mjs", ".github/workflows/verify.yml", "README.md"],
       "verifiedBy": ["scripts/hygiene.mjs"]
+    },
+    {
+      "id": "g-controlled",
+      "title": "A controlled input whose answer is stated before the analyser runs, so a defect the one known rendering never exercises is still caught",
+      "scope": "task",
+      "status": "done",
+      "after": ["g-kernel", "g-theory", "g-time-and-form", "g-meter"],
+      "touches": ["test/controlled.mjs", "native/melos.c", "lib/dsp.js", "lib/tempo.mjs", ".github/workflows/verify.yml"],
+      "verifiedBy": ["test/controlled.mjs"]
     }
   ]
 }

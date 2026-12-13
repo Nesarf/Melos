@@ -283,7 +283,22 @@ int main(int argc, char **argv) {
     }
     const char *in_path = argv[1];
     const char *out_path = argv[2];
-    int fft_size = 4096;
+    /* 16384 rather than 4096, and the reason is arithmetic rather than taste.
+     *
+     * The fold assigns each bin to a pitch class, so it can only be as sharp as the transform that
+     * produced the bin. A semitone at C3 is 7.78 Hz wide, and 4096 points at 22050 Hz give 5.38
+     * Hz per bin - a semitone is narrower than one bin, so a pure sine's main lobe spans nearly
+     * three semitones and every point of it lands on a neighbour. Measured on a synthesised C3 with
+     * a 1.5 s fade and no decay, the chroma came out C 0.525, C# 0.251, B 0.194: half the energy
+     * on the two semitones that are not the note. At 16384 the same tone gives C 0.848, C# 0.083,
+     * B 0.069, and a C major triad puts C, G and E within three percent of each other instead of
+     * tying with a spurious C#.
+     *
+     * The cost is stated rather than hidden: 16384 samples is 0.74 s at 44.1 kHz and 0.37 s at
+     * 22.05 kHz. Harmony moves slower than that, so chroma is unaffected; an onset is faster, so
+     * the flux curve computed from the same transform is smoothed by the same window. That was
+     * measured too - see the note on flux below. */
+    int fft_size = 16384;
     int hop = 512;
     double fmin = 65.41;      /* C2 */
     /* 1500 Hz rather than the 2093 Hz a five-octave span would suggest. Above roughly 1.5 kHz the
@@ -294,15 +309,33 @@ int main(int argc, char **argv) {
      * leakage. Measured on the Canc rendering: 1.35x inside/outside the mode at 1500 Hz against
      * 1.28x at 2093 Hz, with C moving from 12.64% to 13.48% of the total. */
     double fmax = 1500.0;
+    /* The chroma and the onset curve want opposite windows, so they get one each.
+     *
+     * Chroma is a claim about harmony, and harmony is slow: half a second of tone is all the
+     * evidence a pitch class needs, and the longer the window the more finely the transform can
+     * tell one semitone from its neighbour. The onset curve is a claim about time: it asks where
+     * something was struck, and a 0.74 s window averages a drum hit together with the silence
+     * before it. Measured on the same controlled input, raising the single shared window from 4096
+     * to 16384 fixed the key (eight cases: one correct before, five after) and broke the tempo
+     * (a bare 120 BPM reading fell from 169 to 40.8) - the two findings pulled in opposite
+     * directions because one number was doing both jobs.
+     *
+     * So: 1024 for flux, fft_size for chroma. 1024 samples is 46 ms at 22050 Hz, which is short
+     * enough that a struck note dominates the frame it lands in and long enough to resolve the
+     * low-frequency content an onset carries. */
+    int flux_fft = 1024;
     for (int i = 3; i + 1 < argc; i += 2) {
         if (strcmp(argv[i], "--fft") == 0) fft_size = atoi(argv[i + 1]);
         else if (strcmp(argv[i], "--hop") == 0) hop = atoi(argv[i + 1]);
         else if (strcmp(argv[i], "--fmin") == 0) fmin = atof(argv[i + 1]);
         else if (strcmp(argv[i], "--fmax") == 0) fmax = atof(argv[i + 1]);
+        else if (strcmp(argv[i], "--flux-fft") == 0) flux_fft = atoi(argv[i + 1]);
         else { fprintf(stderr, "melos-analyse: unknown option %s\n", argv[i]); return 2; }
     }
     if (fft_size < 256 || (fft_size & (fft_size - 1)) != 0) die("--fft must be a power of two, at least 256");
     if (hop < 1 || hop > fft_size) die("--hop must be between 1 and --fft");
+    if (flux_fft < 256 || (flux_fft & (flux_fft - 1)) != 0) die("--flux-fft must be a power of two, at least 256");
+    if (flux_fft > fft_size) die("--flux-fft cannot be larger than --fft");
 
     size_t raw_size = 0;
     unsigned char *raw = slurp(in_path, &raw_size);
@@ -319,18 +352,54 @@ int main(int argc, char **argv) {
     double *re = (double *)malloc(sizeof(double) * (size_t)fft_size);
     double *im = (double *)malloc(sizeof(double) * (size_t)fft_size);
     double *mag = (double *)malloc(sizeof(double) * (size_t)(fft_size / 2 + 1));
-    double *prev = (double *)calloc((size_t)(fft_size / 2 + 1), sizeof(double));
+    /* A second, much shorter transform for the onset curve. Two windows, two sets of buffers; the
+     * cost is one extra small FFT per frame against a 16384-point one, which is not the expense here. */
+    int flux_bins = flux_fft / 2 + 1;
+    double *flux_window = (double *)malloc(sizeof(double) * (size_t)flux_fft);
+    double *flux_re = (double *)malloc(sizeof(double) * (size_t)flux_fft);
+    double *flux_im = (double *)malloc(sizeof(double) * (size_t)flux_fft);
+    double *flux_mag = (double *)malloc(sizeof(double) * (size_t)flux_bins);
+    double *prev = (double *)calloc((size_t)flux_bins, sizeof(double));
     double *chroma = (double *)malloc(sizeof(double) * (size_t)frames * 12);
     double *flux = (double *)malloc(sizeof(double) * (size_t)frames);
     double *rms = (double *)malloc(sizeof(double) * (size_t)frames);
     double *centroid = (double *)malloc(sizeof(double) * (size_t)frames);
-    if (!window || !re || !im || !mag || !prev || !chroma || !flux || !rms || !centroid) die("out of memory");
+    if (!window || !re || !im || !mag || !flux_window || !flux_re || !flux_im || !flux_mag ||
+        !prev || !chroma || !flux || !rms || !centroid) die("out of memory");
 
     for (int i = 0; i < fft_size; i++) window[i] = 0.5 * (1.0 - cos(2.0 * PI * (double)i / (double)fft_size));
+    for (int i = 0; i < flux_fft; i++) flux_window[i] = 0.5 * (1.0 - cos(2.0 * PI * (double)i / (double)flux_fft));
     double bin_hz = (double)wav.sample_rate / (double)fft_size;
+    /* The short window is placed at the centre of the long one so the two describe the same instant:
+     * a frame that says "A minor, and something was struck here" should mean one moment, not two. */
+    size_t flux_offset = (size_t)((fft_size - flux_fft) / 2);
 
     for (int f = 0; f < frames; f++) {
         size_t start = (size_t)f * (size_t)hop;
+
+        /* The onset curve first, from the short window. Spectral flux asks how much new energy
+         * appeared since the previous frame, and that question is about a moment: a window many
+         * times the hop averages a strike together with the silence in front of it, the curve
+         * flattens, and autocorrelation is left with nothing periodic to lock onto. The controlled
+         * matrix is where this was caught - the key needed the long window and the tempo needed the
+         * short one, and one window serving both made each of them worse. */
+        for (int i = 0; i < flux_fft; i++) {
+            double s = samples[start + flux_offset + (size_t)i];
+            flux_re[i] = s * flux_window[i];
+            flux_im[i] = 0.0;
+        }
+        fft_radix2(flux_re, flux_im, flux_fft);
+        for (int k = 0; k < flux_bins; k++) {
+            flux_mag[k] = sqrt(flux_re[k] * flux_re[k] + flux_im[k] * flux_im[k]);
+        }
+        double fl = 0.0;
+        for (int k = 1; k < flux_bins; k++) {
+            double d = flux_mag[k] - prev[k];
+            if (d > 0.0) fl += d;
+            prev[k] = flux_mag[k];
+        }
+        flux[f] = fl;
+
         double energy = 0.0;
         for (int i = 0; i < fft_size; i++) {
             double s = samples[start + (size_t)i];
@@ -385,13 +454,6 @@ int main(int argc, char **argv) {
         for (int c = 0; c < 12; c++) total += row[c];
         if (total > 0.0) for (int c = 0; c < 12; c++) row[c] /= total;
 
-        double fl = 0.0;
-        for (int k = 1; k < bins; k++) {
-            double d = mag[k] - prev[k];
-            if (d > 0.0) fl += d;
-            prev[k] = mag[k];
-        }
-        flux[f] = fl;
         centroid[f] = den > 0.0 ? num / den : 0.0;
     }
 

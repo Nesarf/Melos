@@ -56,6 +56,14 @@ jobs:
       - name: Batch command
         run: node test/cli.mjs
 
+      # A controlled input whose answer is written down before the analyser runs, so a defect the
+      # sample happens not to exercise still gets caught. This is the step that would have failed
+      # when the fold read a pure C3 as C 0.525 / C# 0.251 - the one sample knew nothing about it.
+      # Four assertions are recorded as expected failures with the reason attached; if one starts
+      # passing the step fails and says to promote it, which is the point.
+      - name: Controlled input
+        run: node test/controlled.mjs
+
       # The sample is not in the repository, so without MELOS_SAMPLE the analysis half reports
       # itself skipped and the interface half still runs. A skipped half is not a pass: the output
       # says which half it skipped and why.
