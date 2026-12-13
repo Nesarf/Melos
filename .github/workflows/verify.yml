@@ -1,0 +1,51 @@
+# The rules that guard the repository, run on every push and every pull request.
+#
+# The point is not that these pass today - they do - but that a change which breaks one of them has
+# to be seen before it reaches main. That is the part a review forgets: nobody reads a diff looking
+# for a drive letter, and the 11 MB of analysis dumps arrived through `git add -A`, not through a
+# decision. The hygiene job holds exactly those rules.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only, and stated rather than inherited: nothing here writes to the repository, so a token
+# that cannot write cannot be made to write by something a dependency pulls in.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # gcc is on the runner. build.mjs looks for gcc, clang or cc through which and reports which
+      # one it used, so a runner that stops shipping gcc fails with that sentence rather than a
+      # bare exit code.
+      - name: Build the C kernel
+        run: node scripts/build.mjs
+
+      - name: Repository hygiene
+        run: node scripts/hygiene.mjs
+
+      - name: Format round-trips
+        run: |
+          node test/aiff.mjs
+          node test/midi.mjs
+          node test/mod.mjs
+          node test/xm.mjs
+          node test/mod-tool.mjs
+
+      # The sample is not in the repository, so without MELOS_SAMPLE the analysis half reports
+      # itself skipped and the interface half still runs. A skipped half is not a pass: the output
+      # says which half it skipped and why.
+      - name: Self-check
+        run: node scripts/check.mjs

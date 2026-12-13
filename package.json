@@ -32,6 +32,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
+    "hygiene": "node scripts/hygiene.mjs",
     "probe": "node test/probe.mjs"
   },
   "peerDependencies": {

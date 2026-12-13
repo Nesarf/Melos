@@ -72,6 +72,18 @@ node test/mod-tool.mjs     # 10 项，MOD 走工具接口
 
 MOD 与 XM 的测试是往返式的：按格式规范构造一个内容已知的模块，写成文件，读回来，再拿读到的数字与写进去的数字对。这比拿一个来路不明的样本文件测更能说明问题 —— 后者要证明对不对，得先信任另一个解码器。
 
+## 保护
+
+三层，各管一件事。
+
+**规则会被执行，不只写在文档里。** `node scripts/hygiene.mjs` 检四条：没有跟踪的文件提到某人盘上的绝对路径；没有参考克隆、构建产物或依赖树被跟踪；没有超过 1 MiB 的文件；没有凭据形状的名字（`.env`、`id_rsa`、`*.pem`）。它只读 `git ls-files` 的输出，被忽略的东西不在管辖内 —— 这正是「vendor 与 bin 只需要一行规则」的原因，也让例外清单没有存在的必要。这四条各自对应一次真的发生过的事故：drive letter 是那个样本路径，large files 是 11.3 MB 的分析转储，forgotten dirs 是三份参考克隆，credential names 是任何一次手滑。理由写在脚本开头，改规则的人能看见它为什么在。
+
+顺带一提那个盘符正则是带 lookbehind 的：`(?<![\w])[A-Za-z]:[\\/]`。第一次清理时用的朴素版本把 `https://` 里的 `s:/` 也算成了盘符，三条 URL 因此被误报 —— 一条只会误报的规则，最后会被关掉。
+
+**每次 push 与 PR 都跑一遍。** `.github/workflows/verify.yml` 在 Ubuntu runner 上编译 C 内核、跑卫生检查、跑五套格式往返测试、跑自检。自检在没有样本时会让分析半段自报跳过，接口半段照常跑 —— 跳过不是通过，输出里写明了跳的是哪一半、为什么。workflow 只申请 `contents: read`：它不写仓库，所以一个被投毒的依赖也没有可写的东西。
+
+**main 不能被破坏性重写。** 这一层不在仓库里，它在你 GitHub 仓库的设置里：Settings → Branches → Add branch protection rule（或新的 Rulesets），目标 `main`，勾上 Require a pull request before merging、Require status checks to pass 并选 `verify`、Do not allow force pushes、Do not allow deletions。这几项是仓库管理员权限，agent 改不了，得你自己点。开好之后，上面那条 workflow 才真正成为一道门：检查不过是合不进去的。
+
 ## 许可与参考
 
 内核与 JS 层是 MIT。
