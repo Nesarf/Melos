@@ -56,7 +56,7 @@ SMPTE division 没有四分音符可换算，结果里 `ppq` 报 null、`tempo.n
 
 ```
 node scripts/build.mjs     # 编译 C 内核到 bin/melos-analyse.exe
-node scripts/check.mjs     # 22 项，音频路径的端到端检查
+node scripts/check.mjs     # 24 项，音频路径的端到端检查
 node test/aiff.mjs         # 13 项，同一段信号写成 WAV 与 AIFF 后逐帧比对
 node test/midi.mjs         # 28 项，MIDI 解析往返，含中途变速的时间轴
 node test/mod.mjs          # 21 项，MOD 解析往返
@@ -65,6 +65,10 @@ node test/mod-tool.mjs     # 10 项，MOD 走工具接口
 ```
 
 `scripts/check.mjs` 里钉着四个已经核对过的事实，来自一个 154 秒的测试样本：C Mixolydian、和弦为 A♯maj7 / Cmaj7 / Fmaj7、速度 162.325 BPM（目标 162.5）、时长 154.011 秒。导音（6.59%）弱于降七级（6.97%）—— 方向对了，Mixolydian 才成立。
+
+这个脚本需要一个答案已知的渲染文件，默认读 `D:/kohane-index-desuno/dist/canc/canc.wav`；在别处跑时用 `MELOS_SAMPLE=<路径>` 指过去。没有这个文件就不要跑它 —— 它断言的是那四个事实，换一个文件就该由另一组断言来判，而不是把阈值放宽到谁都能过。
+
+另外两条断言把「81 小节」这句话落到了数字上：5/4 拍、162.5 BPM 的 81 小节是 149.538 秒的音乐，而渲染文件是 154.011 秒，多出的 4.473 秒是混响尾巴。小节数没法从音频里量出来，那需要拍号，所以判的是这两个数字之间的关系：两个都写出来，差异摆在明处。
 
 MOD 与 XM 的测试是往返式的：按格式规范构造一个内容已知的模块，写成文件，读回来，再拿读到的数字与写进去的数字对。这比拿一个来路不明的样本文件测更能说明问题 —— 后者要证明对不对，得先信任另一个解码器。
 
