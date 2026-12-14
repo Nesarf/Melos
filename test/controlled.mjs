@@ -246,11 +246,14 @@ console.log("melos controlled input");
     chords: [[0, 3, 7], [5, 9, 12], [7, 10, 14], [0, 3, 7]], bars: 14,
   }));
   const r = await analyseFile(file, { op: "report" });
-  // A minor third over C, reported four semitones higher. The mode comes out as Lydian, which is
-  // C Dorian's own note set rooted on G# - so the pitch classes are right and the tonic is not.
-  // That points at the tonic choice rather than the fold, and is a separate open question.
-  xfail("a C minor-third progression is reported as C Dorian", r.key?.answer === "C Dorian", r.key?.answer,
-    "the tonic lands a major third up");
+  // This used to report G# Lydian, then C Ionian - the pitch classes were right both times and the
+  // tonic was not. Two separate defects had to be fixed before it could pass. The chord track was
+  // wrong first: a four-note template paid nothing for a note the window did not contain, so Cm was
+  // read as Abmaj7 and the tonic moved a major third. Then keyFromChordTrack still could not tell
+  // Ionian from Dorian, because the root histogram holds only C, F and G and both modes contain all
+  // three, so the enumeration order decided it; the third of the Cm chord is what separates them and
+  // it is part of the score now.
+  pass("a C minor-third progression is reported as C Dorian", r.key?.answer === "C Dorian", r.key?.answer);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
