@@ -3,11 +3,10 @@
 // This is the check that has to pass before key detection is worth writing: if the average chroma
 // of a piece in C Mixolydian does not put C, E, G and Bb at the top, then the fault is in the
 // transform or the fold, and no template matching on top of it can be trusted.
-import fs from "node:fs";
+import { loadDump } from "./sample.mjs";
 
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const file = process.argv[2];
-const d = JSON.parse(fs.readFileSync(file, "utf8"));
+const { file, dump: d } = loadDump("the chroma probe");
 
 const total = new Array(12).fill(0);
 for (const row of d.chroma) for (let i = 0; i < 12; i++) total[i] += row[i];

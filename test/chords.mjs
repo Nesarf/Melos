@@ -3,12 +3,12 @@
 // The check that matters: the Canc rendering cycles C - Bb - F - C. If the chord track shows those
 // three major triads and nothing else of substance, the analysis is reading the harmony correctly
 // and the mode question has a real answer instead of a percentage.
-import fs from "node:fs";
+import { loadDump } from "./sample.mjs";
 import { detectChords, chordSummary, progression } from "../lib/chords.mjs";
 
-const file = process.argv[2];
+
 const windowSec = Number(process.argv[3] ?? 0.6);
-const d = JSON.parse(fs.readFileSync(file, "utf8"));
+const { file, dump: d } = loadDump("the chord reader");
 const track = detectChords(d.chroma, d.hopSeconds, { windowSec });
 
 const { totalSeconds, rows } = chordSummary(track);

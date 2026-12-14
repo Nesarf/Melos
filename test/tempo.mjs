@@ -4,11 +4,11 @@
 // (1.846 s) are real periodicities in the signal, and the bar is exactly five beats long, so a
 // candidate list that shows 162.5 alongside 32.5 is showing the truth about the signal and the
 // ambiguity of the question at once.
-import fs from "node:fs";
+import { loadDump } from "./sample.mjs";
 import { estimateTempo, tempoRelations } from "../lib/tempo.mjs";
 
-const file = process.argv[2];
-const d = JSON.parse(fs.readFileSync(file, "utf8"));
+
+const { file, dump: d } = loadDump("the tempo reader");
 const { candidates, hopSeconds } = estimateTempo(d.flux, d.hopSeconds, { minBpm: 40, maxBpm: 260 });
 const withRel = tempoRelations(candidates);
 

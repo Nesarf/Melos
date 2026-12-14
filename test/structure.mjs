@@ -3,12 +3,12 @@
 // The Canc rendering was written with a known shape: intro 8 bars, A 16, A' 16, chorus 16,
 // interlude 5, chorus reprise 12, outro 8, at 1.84615 s per bar. Those are the numbers to check
 // against, and they are printed below so the comparison is direct.
-import fs from "node:fs";
+import { loadDump } from "./sample.mjs";
 import { blocks, selfSimilarityMatrix, noveltyCurve, findBoundaries, sections, sectionSimilarity } from "../lib/structure.mjs";
 
-const file = process.argv[2];
+
 const windowSec = Number(process.argv[3] ?? 2);
-const d = JSON.parse(fs.readFileSync(file, "utf8"));
+const { file, dump: d } = loadDump("the structure reader");
 
 const bs = blocks(d.chroma, d.hopSeconds, { windowSec });
 const matrix = selfSimilarityMatrix(bs);

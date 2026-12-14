@@ -2,12 +2,11 @@
 //
 // This is the first place where a measurement can be compared against a fact rather than against a
 // feeling: the Canc rendering is in C Mixolydian, and either the tool says so or it does not.
-import fs from "node:fs";
+import { loadDump } from "./sample.mjs";
 import { PITCH_CLASSES, MODES, averageChroma, keyProfile, seventhEvidence, byMode, keyFromChordTrack } from "../lib/theory.mjs";
 import { detectChords } from "../lib/chords.mjs";
 
-const file = process.argv[2];
-const d = JSON.parse(fs.readFileSync(file, "utf8"));
+const { file, dump: d } = loadDump("the key reader");
 const avg = averageChroma(d.chroma);
 const { best, second, margin, ranked } = keyProfile(avg);
 
