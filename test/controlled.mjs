@@ -206,10 +206,11 @@ console.log("melos controlled input");
   // is 42.7 frames, so the autocorrelation is only ever sampled at 42 or 43 - neither is the beat -
   // and the meter rule reads whatever multiple wins from a beat lag that is already slightly wrong.
   // Reported here as expected failures so the state is recorded rather than tuned away.
-  xfail("three-four at 90 BPM reports three beats to the bar", r.meter?.beatsPerBar === 3, `${r.meter?.beatsPerBar}`,
-    "the meter's accent search picks four, which does not divide three - the beat period it is given is now right");
-  xfail("the bar is three beats long", Math.abs((r.meter?.barSeconds ?? 0) - 2) < 0.1, `${r.meter?.barSeconds}`,
-    "follows the bar length rather than the beat period");
+  // This is the assertion that was an xfail until the bar length came from the tracked beat
+  // strengths rather than from the onset curve. It passes now; the comment stays because a reader
+  // who sees a bare "three" here will want to know it used to report four.
+  pass("three-four at 90 BPM reports three beats to the bar", r.meter?.beatsPerBar === 3, `${r.meter?.beatsPerBar}`);
+  pass("the bar is three beats long", Math.abs((r.meter?.barSeconds ?? 0) - 2) < 0.1, `${r.meter?.barSeconds}`);
 }
 
 // The case the beat tracker exists for, and the one this suite used to leave unasserted on purpose
@@ -233,11 +234,10 @@ console.log("melos controlled input");
     chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], bars: 12,
   }));
   const r = await analyseFile(file, { op: "report" });
-  // Five is not divisible by four, so the "smallest divisor" rule cannot collapse it. It reports two
-  // because two beats score highest among the multiples, which is the same accent-search defect the
-  // three-four bar above shows from the other side.
-  xfail("five-four reports five beats to the bar", r.meter?.beatsPerBar === 5, `${r.meter?.beatsPerBar}`,
-    "the accent search prefers the two-beat multiple, not the beat period");
+  // Five is not divisible by four, so the "smallest divisor" rule cannot collapse it - it is the bar
+  // length that tests the rule rather than the divisors. It reported two until the bar length began
+  // to be read from the beat strengths.
+  pass("five-four reports five beats to the bar", r.meter?.beatsPerBar === 5, `${r.meter?.beatsPerBar}`);
 }
 
 {
