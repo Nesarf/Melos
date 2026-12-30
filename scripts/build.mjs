@@ -1,6 +1,6 @@
 // Compile the analyser.
 //
-// The kernel is C and the host is Node, so the build step is one gcc invocation and nothing else:
+// The kernel is C and the host is Node, so the build step is one clang invocation and nothing else:
 // no node-gyp, no N-API, no prebuilt binaries per platform. If the compiler is missing the script
 // says which one it looked for rather than failing with a bare exit code.
 import { spawnSync } from "node:child_process";
@@ -13,12 +13,23 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.join(ROOT, "native", "melos.c");
 const OUT = analyserPath();
 
-const COMPILERS = process.platform === "win32"
-  ? ["gcc", "clang", "cc"]
-  : ["gcc", "clang", "cc"];
+// 2026-12-31: gcc is no longer looked for. clang is the compiler; MELOS_CC overrides it.
+// On Windows the standalone LLVM install's clang is also accepted, and the target is
+// x86_64-w64-windows-gnu (this machine has MinGW's C runtime and headers, but no MSVC ones).
+const COMPILERS = [
+  process.env.MELOS_CC,
+  "clang",
+  process.platform === "win32"
+    ? path.join(process.env.ProgramFiles || "C:/Program Files", "LLVM", "bin", "clang.exe")
+    : null,
+].filter(Boolean);
 
 function firstOnPath(names) {
   for (const name of names) {
+    if (path.isAbsolute(name)) {
+      if (fs.existsSync(name)) return { name: path.basename(name), path: name };
+      continue;
+    }
     const probe = spawnSync(process.platform === "win32" ? "where" : "which", [name], { encoding: "utf8" });
     const found = String(probe.stdout || "").trim().split(/\r?\n/)[0];
     if (probe.status === 0 && found) return { name, path: found };
@@ -39,7 +50,10 @@ fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
 // -O2 because the transform is the whole cost of an analysis; -std=c11 because the code says so;
 // -lm because the maths library is not linked by default on every toolchain.
-const args = ["-O2", "-std=c11", "-Wall", "-Wextra", "-o", OUT, SOURCE, "-lm"];
+const target = process.platform === "win32" && /clang/i.test(path.basename(compiler.path))
+  ? ["--target=x86_64-w64-windows-gnu"]
+  : [];
+const args = [...target, "-O2", "-std=c11", "-Wall", "-Wextra", "-o", OUT, SOURCE, "-lm"];
 const result = spawnSync(compiler.path, args, { cwd: ROOT, encoding: "utf8" });
 if (result.stdout) process.stdout.write(result.stdout);
 if (result.stderr) process.stderr.write(result.stderr);
