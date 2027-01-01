@@ -16,11 +16,13 @@ const OUT = analyserPath();
 // 2026-12-31: gcc is no longer looked for. clang is the compiler; MELOS_CC overrides it.
 // On Windows the standalone LLVM install's clang is also accepted, and the target is
 // x86_64-w64-windows-gnu (this machine has MinGW's C runtime and headers, but no MSVC ones).
+const programFiles = process.env.ProgramFiles
+  || (process.env.SystemDrive ? path.join(process.env.SystemDrive, "Program Files") : null);
 const COMPILERS = [
   process.env.MELOS_CC,
   "clang",
-  process.platform === "win32"
-    ? path.join(process.env.ProgramFiles || "C:/Program Files", "LLVM", "bin", "clang.exe")
+  process.platform === "win32" && programFiles
+    ? path.join(programFiles, "LLVM", "bin", "clang.exe")
     : null,
 ].filter(Boolean);
 
@@ -39,7 +41,7 @@ function firstOnPath(names) {
 
 const compiler = firstOnPath(COMPILERS);
 if (!compiler) {
-  console.error("melos: no C compiler found (looked for gcc, clang, cc on PATH)");
+  console.error("melos: no C compiler found (looked for clang on PATH and in Program Files; MELOS_CC overrides)");
   process.exit(1);
 }
 if (!fs.existsSync(SOURCE)) {
